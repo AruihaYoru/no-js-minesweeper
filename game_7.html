@@ -1,0 +1,866 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>HTML/CSS Minesweeper (10x10, 15 mines)</title>
+<style>
+  :root { --cell-size: 35px; }
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 100vh; margin: 0; background: #f0f0f0;
+  }
+  .container {
+    padding: 20px; background: #c0c0c0;
+    border-style: solid; border-color: #fff #808080 #808080 #fff;
+    border-width: 3px;
+  }
+  .controls {
+    margin-bottom: 15px; padding: 5px;
+    border-style: solid; border-color: #808080 #fff #fff #808080;
+    border-width: 2px;
+    display: flex; justify-content: center; gap: 10px;
+  }
+  .controls label {
+    cursor: pointer; padding: 5px; user-select: none;
+    border: 2px solid transparent;
+  }
+  #mode-dig:checked ~ .container .controls label[for="mode-dig"],
+  #mode-flag:checked ~ .container .controls label[for="mode-flag"] {
+    border-style: solid; border-color: #808080 #fff #fff #808080;
+    background: #e0e0e0;
+  }
+  .mode-toggle { display: none; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(10, var(--cell-size));
+    grid-template-rows: repeat(10, var(--cell-size));
+    gap: 1px; background-color: #808080; border: 1px solid #000;
+  }
+  .cell { position: relative; }
+  .cell input { display: none; }
+  .cell .cover, .cell .flag-cover {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%; cursor: pointer;
+    background-color: #c0c0c0;
+    border-style: solid; border-color: #fff #808080 #808080 #fff;
+    border-width: 3px; box-sizing: border-box;
+    display: grid; place-items: center;
+  }
+  .cell .value {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%; box-sizing: border-box;
+    border: 1px solid #808080;
+    display: none; place-items: center;
+    font-size: 20px; font-weight: bold; user-select: none;
+    background: #e0e0e0;
+  }
+  .flag-cover { z-index: -1; opacity: 0; }
+  #mode-flag:checked ~ .container .cell .cover { z-index: -1; opacity: 0; }
+  #mode-flag:checked ~ .container .cell .flag-cover { z-index: 1; opacity: 1; }
+  .cell input.open:checked ~ .cover,
+  .cell input.open:checked ~ .flag-cover { display: none; }
+  .cell input.open:checked ~ .value { display: grid; }
+  .cell input.flag:checked + .flag-cover::after { content: '🚩'; font-size: 18px; }
+  .cell input.flag:checked ~ .cover { display: none; }
+  .value[data-count="1"] { color: #0000ff; }
+  .value[data-count="2"] { color: #008000; }
+  .value[data-count="3"] { color: #ff0000; }
+  .value[data-count="4"] { color: #000080; }
+  .message-overlay {
+    display: none; position: fixed;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: white; padding: 20px; font-size: 2em; z-index: 10;
+    pointer-events: none;
+  }
+  .game-over-message { background: rgba(255, 0, 0, 0.8); }
+  .game-clear-message { background: rgba(0, 180, 0, 0.8); }
+  .container:has(.cell.mine input.open:checked) .game-over-message { display: block; }
+  .container:has(.cell.mine input.open:checked) .cell.mine .value { display: grid; }
+  .container:has(.cell.mine input.open:checked) .cell.mine input.open:checked ~ .value { background-color: red; }
+  .container:not(:has(.cell.mine input.open:checked)):not(:has(.cell.safe input.open:not(:checked))) .game-clear-message { display: block; }
+  .container:has(.message-overlay[style*="display: block"]) .board { pointer-events: none; }
+#o-2-7:checked ~ #cell-1-6 .value, #cell-1-7 .value, #cell-1-8 .value, #cell-2-6 .value, #cell-2-8 .value, #cell-3-6 .value, #cell-3-7 .value, #cell-3-8 .value  display: grid; 
+#o-2-7:checked ~ #cell-1-6 .cover, #cell-1-6 .flag-cover, #cell-1-7 .cover, #cell-1-7 .flag-cover, #cell-1-8 .cover, #cell-1-8 .flag-cover, #cell-2-6 .cover, #cell-2-6 .flag-cover, #cell-2-8 .cover, #cell-2-8 .flag-cover, #cell-3-6 .cover, #cell-3-6 .flag-cover, #cell-3-7 .cover, #cell-3-7 .flag-cover, #cell-3-8 .cover, #cell-3-8 .flag-cover  display: none; 
+#o-2-8:checked ~ #cell-1-7 .value, #cell-1-8 .value, #cell-1-9 .value, #cell-2-7 .value, #cell-2-9 .value, #cell-3-7 .value, #cell-3-8 .value, #cell-3-9 .value  display: grid; 
+#o-2-8:checked ~ #cell-1-7 .cover, #cell-1-7 .flag-cover, #cell-1-8 .cover, #cell-1-8 .flag-cover, #cell-1-9 .cover, #cell-1-9 .flag-cover, #cell-2-7 .cover, #cell-2-7 .flag-cover, #cell-2-9 .cover, #cell-2-9 .flag-cover, #cell-3-7 .cover, #cell-3-7 .flag-cover, #cell-3-8 .cover, #cell-3-8 .flag-cover, #cell-3-9 .cover, #cell-3-9 .flag-cover  display: none; 
+#o-2-9:checked ~ #cell-1-8 .value, #cell-1-9 .value, #cell-2-8 .value, #cell-3-8 .value, #cell-3-9 .value  display: grid; 
+#o-2-9:checked ~ #cell-1-8 .cover, #cell-1-8 .flag-cover, #cell-1-9 .cover, #cell-1-9 .flag-cover, #cell-2-8 .cover, #cell-2-8 .flag-cover, #cell-3-8 .cover, #cell-3-8 .flag-cover, #cell-3-9 .cover, #cell-3-9 .flag-cover  display: none; 
+#o-3-7:checked ~ #cell-2-6 .value, #cell-2-7 .value, #cell-2-8 .value, #cell-3-6 .value, #cell-3-8 .value, #cell-4-6 .value, #cell-4-7 .value, #cell-4-8 .value  display: grid; 
+#o-3-7:checked ~ #cell-2-6 .cover, #cell-2-6 .flag-cover, #cell-2-7 .cover, #cell-2-7 .flag-cover, #cell-2-8 .cover, #cell-2-8 .flag-cover, #cell-3-6 .cover, #cell-3-6 .flag-cover, #cell-3-8 .cover, #cell-3-8 .flag-cover, #cell-4-6 .cover, #cell-4-6 .flag-cover, #cell-4-7 .cover, #cell-4-7 .flag-cover, #cell-4-8 .cover, #cell-4-8 .flag-cover  display: none; 
+#o-4-0:checked ~ #cell-3-0 .value, #cell-3-1 .value, #cell-4-1 .value, #cell-5-0 .value, #cell-5-1 .value  display: grid; 
+#o-4-0:checked ~ #cell-3-0 .cover, #cell-3-0 .flag-cover, #cell-3-1 .cover, #cell-3-1 .flag-cover, #cell-4-1 .cover, #cell-4-1 .flag-cover, #cell-5-0 .cover, #cell-5-0 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover  display: none; 
+#o-4-1:checked ~ #cell-3-0 .value, #cell-3-1 .value, #cell-3-2 .value, #cell-4-0 .value, #cell-4-2 .value, #cell-5-0 .value, #cell-5-1 .value, #cell-5-2 .value  display: grid; 
+#o-4-1:checked ~ #cell-3-0 .cover, #cell-3-0 .flag-cover, #cell-3-1 .cover, #cell-3-1 .flag-cover, #cell-3-2 .cover, #cell-3-2 .flag-cover, #cell-4-0 .cover, #cell-4-0 .flag-cover, #cell-4-2 .cover, #cell-4-2 .flag-cover, #cell-5-0 .cover, #cell-5-0 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-5-2 .cover, #cell-5-2 .flag-cover  display: none; 
+#o-4-2:checked ~ #cell-3-1 .value, #cell-3-2 .value, #cell-3-3 .value, #cell-4-1 .value, #cell-4-3 .value, #cell-5-1 .value, #cell-5-2 .value, #cell-5-3 .value  display: grid; 
+#o-4-2:checked ~ #cell-3-1 .cover, #cell-3-1 .flag-cover, #cell-3-2 .cover, #cell-3-2 .flag-cover, #cell-3-3 .cover, #cell-3-3 .flag-cover, #cell-4-1 .cover, #cell-4-1 .flag-cover, #cell-4-3 .cover, #cell-4-3 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-5-2 .cover, #cell-5-2 .flag-cover, #cell-5-3 .cover, #cell-5-3 .flag-cover  display: none; 
+#o-5-0:checked ~ #cell-4-0 .value, #cell-4-1 .value, #cell-5-1 .value, #cell-6-0 .value, #cell-6-1 .value  display: grid; 
+#o-5-0:checked ~ #cell-4-0 .cover, #cell-4-0 .flag-cover, #cell-4-1 .cover, #cell-4-1 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-6-0 .cover, #cell-6-0 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover  display: none; 
+#o-5-1:checked ~ #cell-4-0 .value, #cell-4-1 .value, #cell-4-2 .value, #cell-5-0 .value, #cell-5-2 .value, #cell-6-0 .value, #cell-6-1 .value, #cell-6-2 .value  display: grid; 
+#o-5-1:checked ~ #cell-4-0 .cover, #cell-4-0 .flag-cover, #cell-4-1 .cover, #cell-4-1 .flag-cover, #cell-4-2 .cover, #cell-4-2 .flag-cover, #cell-5-0 .cover, #cell-5-0 .flag-cover, #cell-5-2 .cover, #cell-5-2 .flag-cover, #cell-6-0 .cover, #cell-6-0 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-6-2 .cover, #cell-6-2 .flag-cover  display: none; 
+#o-5-2:checked ~ #cell-4-1 .value, #cell-4-2 .value, #cell-4-3 .value, #cell-5-1 .value, #cell-5-3 .value, #cell-6-1 .value, #cell-6-2 .value, #cell-6-3 .value  display: grid; 
+#o-5-2:checked ~ #cell-4-1 .cover, #cell-4-1 .flag-cover, #cell-4-2 .cover, #cell-4-2 .flag-cover, #cell-4-3 .cover, #cell-4-3 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-5-3 .cover, #cell-5-3 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-6-2 .cover, #cell-6-2 .flag-cover, #cell-6-3 .cover, #cell-6-3 .flag-cover  display: none; 
+#o-6-0:checked ~ #cell-5-0 .value, #cell-5-1 .value, #cell-6-1 .value, #cell-7-0 .value, #cell-7-1 .value  display: grid; 
+#o-6-0:checked ~ #cell-5-0 .cover, #cell-5-0 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-7-0 .cover, #cell-7-0 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover  display: none; 
+#o-6-1:checked ~ #cell-5-0 .value, #cell-5-1 .value, #cell-5-2 .value, #cell-6-0 .value, #cell-6-2 .value, #cell-7-0 .value, #cell-7-1 .value, #cell-7-2 .value  display: grid; 
+#o-6-1:checked ~ #cell-5-0 .cover, #cell-5-0 .flag-cover, #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-5-2 .cover, #cell-5-2 .flag-cover, #cell-6-0 .cover, #cell-6-0 .flag-cover, #cell-6-2 .cover, #cell-6-2 .flag-cover, #cell-7-0 .cover, #cell-7-0 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover  display: none; 
+#o-6-2:checked ~ #cell-5-1 .value, #cell-5-2 .value, #cell-5-3 .value, #cell-6-1 .value, #cell-6-3 .value, #cell-7-1 .value, #cell-7-2 .value, #cell-7-3 .value  display: grid; 
+#o-6-2:checked ~ #cell-5-1 .cover, #cell-5-1 .flag-cover, #cell-5-2 .cover, #cell-5-2 .flag-cover, #cell-5-3 .cover, #cell-5-3 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-6-3 .cover, #cell-6-3 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-7-3 .cover, #cell-7-3 .flag-cover  display: none; 
+#o-7-0:checked ~ #cell-6-0 .value, #cell-6-1 .value, #cell-7-1 .value, #cell-8-0 .value, #cell-8-1 .value  display: grid; 
+#o-7-0:checked ~ #cell-6-0 .cover, #cell-6-0 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-8-0 .cover, #cell-8-0 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover  display: none; 
+#o-7-1:checked ~ #cell-6-0 .value, #cell-6-1 .value, #cell-6-2 .value, #cell-7-0 .value, #cell-7-2 .value, #cell-8-0 .value, #cell-8-1 .value, #cell-8-2 .value  display: grid; 
+#o-7-1:checked ~ #cell-6-0 .cover, #cell-6-0 .flag-cover, #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-6-2 .cover, #cell-6-2 .flag-cover, #cell-7-0 .cover, #cell-7-0 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-8-0 .cover, #cell-8-0 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover  display: none; 
+#o-7-2:checked ~ #cell-6-1 .value, #cell-6-2 .value, #cell-6-3 .value, #cell-7-1 .value, #cell-7-3 .value, #cell-8-1 .value, #cell-8-2 .value, #cell-8-3 .value  display: grid; 
+#o-7-2:checked ~ #cell-6-1 .cover, #cell-6-1 .flag-cover, #cell-6-2 .cover, #cell-6-2 .flag-cover, #cell-6-3 .cover, #cell-6-3 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-7-3 .cover, #cell-7-3 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover  display: none; 
+#o-7-3:checked ~ #cell-6-2 .value, #cell-6-3 .value, #cell-6-4 .value, #cell-7-2 .value, #cell-7-4 .value, #cell-8-2 .value, #cell-8-3 .value, #cell-8-4 .value  display: grid; 
+#o-7-3:checked ~ #cell-6-2 .cover, #cell-6-2 .flag-cover, #cell-6-3 .cover, #cell-6-3 .flag-cover, #cell-6-4 .cover, #cell-6-4 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-7-4 .cover, #cell-7-4 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover  display: none; 
+#o-7-4:checked ~ #cell-6-3 .value, #cell-6-4 .value, #cell-6-5 .value, #cell-7-3 .value, #cell-7-5 .value, #cell-8-3 .value, #cell-8-4 .value, #cell-8-5 .value  display: grid; 
+#o-7-4:checked ~ #cell-6-3 .cover, #cell-6-3 .flag-cover, #cell-6-4 .cover, #cell-6-4 .flag-cover, #cell-6-5 .cover, #cell-6-5 .flag-cover, #cell-7-3 .cover, #cell-7-3 .flag-cover, #cell-7-5 .cover, #cell-7-5 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-8-5 .cover, #cell-8-5 .flag-cover  display: none; 
+#o-7-5:checked ~ #cell-6-4 .value, #cell-6-5 .value, #cell-6-6 .value, #cell-7-4 .value, #cell-7-6 .value, #cell-8-4 .value, #cell-8-5 .value, #cell-8-6 .value  display: grid; 
+#o-7-5:checked ~ #cell-6-4 .cover, #cell-6-4 .flag-cover, #cell-6-5 .cover, #cell-6-5 .flag-cover, #cell-6-6 .cover, #cell-6-6 .flag-cover, #cell-7-4 .cover, #cell-7-4 .flag-cover, #cell-7-6 .cover, #cell-7-6 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-8-5 .cover, #cell-8-5 .flag-cover, #cell-8-6 .cover, #cell-8-6 .flag-cover  display: none; 
+#o-8-0:checked ~ #cell-7-0 .value, #cell-7-1 .value, #cell-8-1 .value, #cell-9-0 .value, #cell-9-1 .value  display: grid; 
+#o-8-0:checked ~ #cell-7-0 .cover, #cell-7-0 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-9-0 .cover, #cell-9-0 .flag-cover, #cell-9-1 .cover, #cell-9-1 .flag-cover  display: none; 
+#o-8-1:checked ~ #cell-7-0 .value, #cell-7-1 .value, #cell-7-2 .value, #cell-8-0 .value, #cell-8-2 .value, #cell-9-0 .value, #cell-9-1 .value, #cell-9-2 .value  display: grid; 
+#o-8-1:checked ~ #cell-7-0 .cover, #cell-7-0 .flag-cover, #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-8-0 .cover, #cell-8-0 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-9-0 .cover, #cell-9-0 .flag-cover, #cell-9-1 .cover, #cell-9-1 .flag-cover, #cell-9-2 .cover, #cell-9-2 .flag-cover  display: none; 
+#o-8-2:checked ~ #cell-7-1 .value, #cell-7-2 .value, #cell-7-3 .value, #cell-8-1 .value, #cell-8-3 .value, #cell-9-1 .value, #cell-9-2 .value, #cell-9-3 .value  display: grid; 
+#o-8-2:checked ~ #cell-7-1 .cover, #cell-7-1 .flag-cover, #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-7-3 .cover, #cell-7-3 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-9-1 .cover, #cell-9-1 .flag-cover, #cell-9-2 .cover, #cell-9-2 .flag-cover, #cell-9-3 .cover, #cell-9-3 .flag-cover  display: none; 
+#o-8-3:checked ~ #cell-7-2 .value, #cell-7-3 .value, #cell-7-4 .value, #cell-8-2 .value, #cell-8-4 .value, #cell-9-2 .value, #cell-9-3 .value, #cell-9-4 .value  display: grid; 
+#o-8-3:checked ~ #cell-7-2 .cover, #cell-7-2 .flag-cover, #cell-7-3 .cover, #cell-7-3 .flag-cover, #cell-7-4 .cover, #cell-7-4 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-9-2 .cover, #cell-9-2 .flag-cover, #cell-9-3 .cover, #cell-9-3 .flag-cover, #cell-9-4 .cover, #cell-9-4 .flag-cover  display: none; 
+#o-8-4:checked ~ #cell-7-3 .value, #cell-7-4 .value, #cell-7-5 .value, #cell-8-3 .value, #cell-8-5 .value, #cell-9-3 .value, #cell-9-4 .value, #cell-9-5 .value  display: grid; 
+#o-8-4:checked ~ #cell-7-3 .cover, #cell-7-3 .flag-cover, #cell-7-4 .cover, #cell-7-4 .flag-cover, #cell-7-5 .cover, #cell-7-5 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-8-5 .cover, #cell-8-5 .flag-cover, #cell-9-3 .cover, #cell-9-3 .flag-cover, #cell-9-4 .cover, #cell-9-4 .flag-cover, #cell-9-5 .cover, #cell-9-5 .flag-cover  display: none; 
+#o-8-5:checked ~ #cell-7-4 .value, #cell-7-5 .value, #cell-7-6 .value, #cell-8-4 .value, #cell-8-6 .value, #cell-9-4 .value, #cell-9-5 .value, #cell-9-6 .value  display: grid; 
+#o-8-5:checked ~ #cell-7-4 .cover, #cell-7-4 .flag-cover, #cell-7-5 .cover, #cell-7-5 .flag-cover, #cell-7-6 .cover, #cell-7-6 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-8-6 .cover, #cell-8-6 .flag-cover, #cell-9-4 .cover, #cell-9-4 .flag-cover, #cell-9-5 .cover, #cell-9-5 .flag-cover, #cell-9-6 .cover, #cell-9-6 .flag-cover  display: none; 
+#o-9-0:checked ~ #cell-8-0 .value, #cell-8-1 .value, #cell-9-1 .value  display: grid; 
+#o-9-0:checked ~ #cell-8-0 .cover, #cell-8-0 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-9-1 .cover, #cell-9-1 .flag-cover  display: none; 
+#o-9-1:checked ~ #cell-8-0 .value, #cell-8-1 .value, #cell-8-2 .value, #cell-9-0 .value, #cell-9-2 .value  display: grid; 
+#o-9-1:checked ~ #cell-8-0 .cover, #cell-8-0 .flag-cover, #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-9-0 .cover, #cell-9-0 .flag-cover, #cell-9-2 .cover, #cell-9-2 .flag-cover  display: none; 
+#o-9-2:checked ~ #cell-8-1 .value, #cell-8-2 .value, #cell-8-3 .value, #cell-9-1 .value, #cell-9-3 .value  display: grid; 
+#o-9-2:checked ~ #cell-8-1 .cover, #cell-8-1 .flag-cover, #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-9-1 .cover, #cell-9-1 .flag-cover, #cell-9-3 .cover, #cell-9-3 .flag-cover  display: none; 
+#o-9-3:checked ~ #cell-8-2 .value, #cell-8-3 .value, #cell-8-4 .value, #cell-9-2 .value, #cell-9-4 .value  display: grid; 
+#o-9-3:checked ~ #cell-8-2 .cover, #cell-8-2 .flag-cover, #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-9-2 .cover, #cell-9-2 .flag-cover, #cell-9-4 .cover, #cell-9-4 .flag-cover  display: none; 
+#o-9-4:checked ~ #cell-8-3 .value, #cell-8-4 .value, #cell-8-5 .value, #cell-9-3 .value, #cell-9-5 .value  display: grid; 
+#o-9-4:checked ~ #cell-8-3 .cover, #cell-8-3 .flag-cover, #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-8-5 .cover, #cell-8-5 .flag-cover, #cell-9-3 .cover, #cell-9-3 .flag-cover, #cell-9-5 .cover, #cell-9-5 .flag-cover  display: none; 
+#o-9-5:checked ~ #cell-8-4 .value, #cell-8-5 .value, #cell-8-6 .value, #cell-9-4 .value, #cell-9-6 .value  display: grid; 
+#o-9-5:checked ~ #cell-8-4 .cover, #cell-8-4 .flag-cover, #cell-8-5 .cover, #cell-8-5 .flag-cover, #cell-8-6 .cover, #cell-8-6 .flag-cover, #cell-9-4 .cover, #cell-9-4 .flag-cover, #cell-9-6 .cover, #cell-9-6 .flag-cover  display: none; 
+#o-9-6:checked ~ #cell-8-5 .value, #cell-8-6 .value, #cell-8-7 .value, #cell-9-5 .value, #cell-9-7 .value  display: grid; 
+#o-9-6:checked ~ #cell-8-5 .cover, #cell-8-5 .flag-cover, #cell-8-6 .cover, #cell-8-6 .flag-cover, #cell-8-7 .cover, #cell-8-7 .flag-cover, #cell-9-5 .cover, #cell-9-5 .flag-cover, #cell-9-7 .cover, #cell-9-7 .flag-cover  display: none; 
+</style>
+</head>
+<body>
+<input type="radio" name="mode" id="mode-dig" class="mode-toggle" checked>
+<input type="radio" name="mode" id="mode-flag" class="mode-toggle">
+<div class="container">
+  <div class="controls">
+    <label for="mode-dig">⛏️ 掘る</label>
+    <label for="mode-flag">🚩 旗</label>
+  </div>
+  <form autocomplete="off">
+    <div class="board">
+    <div class="cell mine" id="cell-0-0">
+      <input type="checkbox" id="o-0-0" class="open">
+      <input type="checkbox" id="f-0-0" class="flag">
+      <label for="f-0-0" class="flag-cover"></label>
+      <label for="o-0-0" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-0-1">
+      <input type="checkbox" id="o-0-1" class="open">
+      <input type="checkbox" id="f-0-1" class="flag">
+      <label for="f-0-1" class="flag-cover"></label>
+      <label for="o-0-1" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-0-2">
+      <input type="checkbox" id="o-0-2" class="open">
+      <input type="checkbox" id="f-0-2" class="flag">
+      <label for="f-0-2" class="flag-cover"></label>
+      <label for="o-0-2" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-0-3">
+      <input type="checkbox" id="o-0-3" class="open">
+      <input type="checkbox" id="f-0-3" class="flag">
+      <label for="f-0-3" class="flag-cover"></label>
+      <label for="o-0-3" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-0-4">
+      <input type="checkbox" id="o-0-4" class="open">
+      <input type="checkbox" id="f-0-4" class="flag">
+      <label for="f-0-4" class="flag-cover"></label>
+      <label for="o-0-4" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell mine" id="cell-0-5">
+      <input type="checkbox" id="o-0-5" class="open">
+      <input type="checkbox" id="f-0-5" class="flag">
+      <label for="f-0-5" class="flag-cover"></label>
+      <label for="o-0-5" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-0-6">
+      <input type="checkbox" id="o-0-6" class="open">
+      <input type="checkbox" id="f-0-6" class="flag">
+      <label for="f-0-6" class="flag-cover"></label>
+      <label for="o-0-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-0-7">
+      <input type="checkbox" id="o-0-7" class="open">
+      <input type="checkbox" id="f-0-7" class="flag">
+      <label for="f-0-7" class="flag-cover"></label>
+      <label for="o-0-7" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-0-8">
+      <input type="checkbox" id="o-0-8" class="open">
+      <input type="checkbox" id="f-0-8" class="flag">
+      <label for="f-0-8" class="flag-cover"></label>
+      <label for="o-0-8" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-0-9">
+      <input type="checkbox" id="o-0-9" class="open">
+      <input type="checkbox" id="f-0-9" class="flag">
+      <label for="f-0-9" class="flag-cover"></label>
+      <label for="o-0-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-1-0">
+      <input type="checkbox" id="o-1-0" class="open">
+      <input type="checkbox" id="f-1-0" class="flag">
+      <label for="f-1-0" class="flag-cover"></label>
+      <label for="o-1-0" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell safe" id="cell-1-1">
+      <input type="checkbox" id="o-1-1" class="open">
+      <input type="checkbox" id="f-1-1" class="flag">
+      <label for="f-1-1" class="flag-cover"></label>
+      <label for="o-1-1" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell safe" id="cell-1-2">
+      <input type="checkbox" id="o-1-2" class="open">
+      <input type="checkbox" id="f-1-2" class="flag">
+      <label for="f-1-2" class="flag-cover"></label>
+      <label for="o-1-2" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell safe" id="cell-1-3">
+      <input type="checkbox" id="o-1-3" class="open">
+      <input type="checkbox" id="f-1-3" class="flag">
+      <label for="f-1-3" class="flag-cover"></label>
+      <label for="o-1-3" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-1-4">
+      <input type="checkbox" id="o-1-4" class="open">
+      <input type="checkbox" id="f-1-4" class="flag">
+      <label for="f-1-4" class="flag-cover"></label>
+      <label for="o-1-4" class="cover"></label>
+      <div class="value" data-count="4">4</div>
+    </div>
+    <div class="cell safe" id="cell-1-5">
+      <input type="checkbox" id="o-1-5" class="open">
+      <input type="checkbox" id="f-1-5" class="flag">
+      <label for="f-1-5" class="flag-cover"></label>
+      <label for="o-1-5" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-1-6">
+      <input type="checkbox" id="o-1-6" class="open">
+      <input type="checkbox" id="f-1-6" class="flag">
+      <label for="f-1-6" class="flag-cover"></label>
+      <label for="o-1-6" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-1-7">
+      <input type="checkbox" id="o-1-7" class="open">
+      <input type="checkbox" id="f-1-7" class="flag">
+      <label for="f-1-7" class="flag-cover"></label>
+      <label for="o-1-7" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-1-8">
+      <input type="checkbox" id="o-1-8" class="open">
+      <input type="checkbox" id="f-1-8" class="flag">
+      <label for="f-1-8" class="flag-cover"></label>
+      <label for="o-1-8" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-1-9">
+      <input type="checkbox" id="o-1-9" class="open">
+      <input type="checkbox" id="f-1-9" class="flag">
+      <label for="f-1-9" class="flag-cover"></label>
+      <label for="o-1-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-2-0">
+      <input type="checkbox" id="o-2-0" class="open">
+      <input type="checkbox" id="f-2-0" class="flag">
+      <label for="f-2-0" class="flag-cover"></label>
+      <label for="o-2-0" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell mine" id="cell-2-1">
+      <input type="checkbox" id="o-2-1" class="open">
+      <input type="checkbox" id="f-2-1" class="flag">
+      <label for="f-2-1" class="flag-cover"></label>
+      <label for="o-2-1" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-2-2">
+      <input type="checkbox" id="o-2-2" class="open">
+      <input type="checkbox" id="f-2-2" class="flag">
+      <label for="f-2-2" class="flag-cover"></label>
+      <label for="o-2-2" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell mine" id="cell-2-3">
+      <input type="checkbox" id="o-2-3" class="open">
+      <input type="checkbox" id="f-2-3" class="flag">
+      <label for="f-2-3" class="flag-cover"></label>
+      <label for="o-2-3" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-2-4">
+      <input type="checkbox" id="o-2-4" class="open">
+      <input type="checkbox" id="f-2-4" class="flag">
+      <label for="f-2-4" class="flag-cover"></label>
+      <label for="o-2-4" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell mine" id="cell-2-5">
+      <input type="checkbox" id="o-2-5" class="open">
+      <input type="checkbox" id="f-2-5" class="flag">
+      <label for="f-2-5" class="flag-cover"></label>
+      <label for="o-2-5" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-2-6">
+      <input type="checkbox" id="o-2-6" class="open">
+      <input type="checkbox" id="f-2-6" class="flag">
+      <label for="f-2-6" class="flag-cover"></label>
+      <label for="o-2-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-2-7">
+      <input type="checkbox" id="o-2-7" class="open">
+      <input type="checkbox" id="f-2-7" class="flag">
+      <label for="f-2-7" class="flag-cover"></label>
+      <label for="o-2-7" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-2-8">
+      <input type="checkbox" id="o-2-8" class="open">
+      <input type="checkbox" id="f-2-8" class="flag">
+      <label for="f-2-8" class="flag-cover"></label>
+      <label for="o-2-8" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-2-9">
+      <input type="checkbox" id="o-2-9" class="open">
+      <input type="checkbox" id="f-2-9" class="flag">
+      <label for="f-2-9" class="flag-cover"></label>
+      <label for="o-2-9" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-3-0">
+      <input type="checkbox" id="o-3-0" class="open">
+      <input type="checkbox" id="f-3-0" class="flag">
+      <label for="f-3-0" class="flag-cover"></label>
+      <label for="o-3-0" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-3-1">
+      <input type="checkbox" id="o-3-1" class="open">
+      <input type="checkbox" id="f-3-1" class="flag">
+      <label for="f-3-1" class="flag-cover"></label>
+      <label for="o-3-1" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-3-2">
+      <input type="checkbox" id="o-3-2" class="open">
+      <input type="checkbox" id="f-3-2" class="flag">
+      <label for="f-3-2" class="flag-cover"></label>
+      <label for="o-3-2" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-3-3">
+      <input type="checkbox" id="o-3-3" class="open">
+      <input type="checkbox" id="f-3-3" class="flag">
+      <label for="f-3-3" class="flag-cover"></label>
+      <label for="o-3-3" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell mine" id="cell-3-4">
+      <input type="checkbox" id="o-3-4" class="open">
+      <input type="checkbox" id="f-3-4" class="flag">
+      <label for="f-3-4" class="flag-cover"></label>
+      <label for="o-3-4" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-3-5">
+      <input type="checkbox" id="o-3-5" class="open">
+      <input type="checkbox" id="f-3-5" class="flag">
+      <label for="f-3-5" class="flag-cover"></label>
+      <label for="o-3-5" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-3-6">
+      <input type="checkbox" id="o-3-6" class="open">
+      <input type="checkbox" id="f-3-6" class="flag">
+      <label for="f-3-6" class="flag-cover"></label>
+      <label for="o-3-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-3-7">
+      <input type="checkbox" id="o-3-7" class="open">
+      <input type="checkbox" id="f-3-7" class="flag">
+      <label for="f-3-7" class="flag-cover"></label>
+      <label for="o-3-7" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-3-8">
+      <input type="checkbox" id="o-3-8" class="open">
+      <input type="checkbox" id="f-3-8" class="flag">
+      <label for="f-3-8" class="flag-cover"></label>
+      <label for="o-3-8" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-3-9">
+      <input type="checkbox" id="o-3-9" class="open">
+      <input type="checkbox" id="f-3-9" class="flag">
+      <label for="f-3-9" class="flag-cover"></label>
+      <label for="o-3-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-4-0">
+      <input type="checkbox" id="o-4-0" class="open">
+      <input type="checkbox" id="f-4-0" class="flag">
+      <label for="f-4-0" class="flag-cover"></label>
+      <label for="o-4-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-4-1">
+      <input type="checkbox" id="o-4-1" class="open">
+      <input type="checkbox" id="f-4-1" class="flag">
+      <label for="f-4-1" class="flag-cover"></label>
+      <label for="o-4-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-4-2">
+      <input type="checkbox" id="o-4-2" class="open">
+      <input type="checkbox" id="f-4-2" class="flag">
+      <label for="f-4-2" class="flag-cover"></label>
+      <label for="o-4-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-4-3">
+      <input type="checkbox" id="o-4-3" class="open">
+      <input type="checkbox" id="f-4-3" class="flag">
+      <label for="f-4-3" class="flag-cover"></label>
+      <label for="o-4-3" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-4-4">
+      <input type="checkbox" id="o-4-4" class="open">
+      <input type="checkbox" id="f-4-4" class="flag">
+      <label for="f-4-4" class="flag-cover"></label>
+      <label for="o-4-4" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell safe" id="cell-4-5">
+      <input type="checkbox" id="o-4-5" class="open">
+      <input type="checkbox" id="f-4-5" class="flag">
+      <label for="f-4-5" class="flag-cover"></label>
+      <label for="o-4-5" class="cover"></label>
+      <div class="value" data-count="3">3</div>
+    </div>
+    <div class="cell safe" id="cell-4-6">
+      <input type="checkbox" id="o-4-6" class="open">
+      <input type="checkbox" id="f-4-6" class="flag">
+      <label for="f-4-6" class="flag-cover"></label>
+      <label for="o-4-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-4-7">
+      <input type="checkbox" id="o-4-7" class="open">
+      <input type="checkbox" id="f-4-7" class="flag">
+      <label for="f-4-7" class="flag-cover"></label>
+      <label for="o-4-7" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-4-8">
+      <input type="checkbox" id="o-4-8" class="open">
+      <input type="checkbox" id="f-4-8" class="flag">
+      <label for="f-4-8" class="flag-cover"></label>
+      <label for="o-4-8" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell mine" id="cell-4-9">
+      <input type="checkbox" id="o-4-9" class="open">
+      <input type="checkbox" id="f-4-9" class="flag">
+      <label for="f-4-9" class="flag-cover"></label>
+      <label for="o-4-9" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-5-0">
+      <input type="checkbox" id="o-5-0" class="open">
+      <input type="checkbox" id="f-5-0" class="flag">
+      <label for="f-5-0" class="flag-cover"></label>
+      <label for="o-5-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-5-1">
+      <input type="checkbox" id="o-5-1" class="open">
+      <input type="checkbox" id="f-5-1" class="flag">
+      <label for="f-5-1" class="flag-cover"></label>
+      <label for="o-5-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-5-2">
+      <input type="checkbox" id="o-5-2" class="open">
+      <input type="checkbox" id="f-5-2" class="flag">
+      <label for="f-5-2" class="flag-cover"></label>
+      <label for="o-5-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-5-3">
+      <input type="checkbox" id="o-5-3" class="open">
+      <input type="checkbox" id="f-5-3" class="flag">
+      <label for="f-5-3" class="flag-cover"></label>
+      <label for="o-5-3" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-5-4">
+      <input type="checkbox" id="o-5-4" class="open">
+      <input type="checkbox" id="f-5-4" class="flag">
+      <label for="f-5-4" class="flag-cover"></label>
+      <label for="o-5-4" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell mine" id="cell-5-5">
+      <input type="checkbox" id="o-5-5" class="open">
+      <input type="checkbox" id="f-5-5" class="flag">
+      <label for="f-5-5" class="flag-cover"></label>
+      <label for="o-5-5" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-5-6">
+      <input type="checkbox" id="o-5-6" class="open">
+      <input type="checkbox" id="f-5-6" class="flag">
+      <label for="f-5-6" class="flag-cover"></label>
+      <label for="o-5-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-5-7">
+      <input type="checkbox" id="o-5-7" class="open">
+      <input type="checkbox" id="f-5-7" class="flag">
+      <label for="f-5-7" class="flag-cover"></label>
+      <label for="o-5-7" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-5-8">
+      <input type="checkbox" id="o-5-8" class="open">
+      <input type="checkbox" id="f-5-8" class="flag">
+      <label for="f-5-8" class="flag-cover"></label>
+      <label for="o-5-8" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-5-9">
+      <input type="checkbox" id="o-5-9" class="open">
+      <input type="checkbox" id="f-5-9" class="flag">
+      <label for="f-5-9" class="flag-cover"></label>
+      <label for="o-5-9" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-0">
+      <input type="checkbox" id="o-6-0" class="open">
+      <input type="checkbox" id="f-6-0" class="flag">
+      <label for="f-6-0" class="flag-cover"></label>
+      <label for="o-6-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-6-1">
+      <input type="checkbox" id="o-6-1" class="open">
+      <input type="checkbox" id="f-6-1" class="flag">
+      <label for="f-6-1" class="flag-cover"></label>
+      <label for="o-6-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-6-2">
+      <input type="checkbox" id="o-6-2" class="open">
+      <input type="checkbox" id="f-6-2" class="flag">
+      <label for="f-6-2" class="flag-cover"></label>
+      <label for="o-6-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-6-3">
+      <input type="checkbox" id="o-6-3" class="open">
+      <input type="checkbox" id="f-6-3" class="flag">
+      <label for="f-6-3" class="flag-cover"></label>
+      <label for="o-6-3" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-6-4">
+      <input type="checkbox" id="o-6-4" class="open">
+      <input type="checkbox" id="f-6-4" class="flag">
+      <label for="f-6-4" class="flag-cover"></label>
+      <label for="o-6-4" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-5">
+      <input type="checkbox" id="o-6-5" class="open">
+      <input type="checkbox" id="f-6-5" class="flag">
+      <label for="f-6-5" class="flag-cover"></label>
+      <label for="o-6-5" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-6">
+      <input type="checkbox" id="o-6-6" class="open">
+      <input type="checkbox" id="f-6-6" class="flag">
+      <label for="f-6-6" class="flag-cover"></label>
+      <label for="o-6-6" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-7">
+      <input type="checkbox" id="o-6-7" class="open">
+      <input type="checkbox" id="f-6-7" class="flag">
+      <label for="f-6-7" class="flag-cover"></label>
+      <label for="o-6-7" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-8">
+      <input type="checkbox" id="o-6-8" class="open">
+      <input type="checkbox" id="f-6-8" class="flag">
+      <label for="f-6-8" class="flag-cover"></label>
+      <label for="o-6-8" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-6-9">
+      <input type="checkbox" id="o-6-9" class="open">
+      <input type="checkbox" id="f-6-9" class="flag">
+      <label for="f-6-9" class="flag-cover"></label>
+      <label for="o-6-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-7-0">
+      <input type="checkbox" id="o-7-0" class="open">
+      <input type="checkbox" id="f-7-0" class="flag">
+      <label for="f-7-0" class="flag-cover"></label>
+      <label for="o-7-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-1">
+      <input type="checkbox" id="o-7-1" class="open">
+      <input type="checkbox" id="f-7-1" class="flag">
+      <label for="f-7-1" class="flag-cover"></label>
+      <label for="o-7-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-2">
+      <input type="checkbox" id="o-7-2" class="open">
+      <input type="checkbox" id="f-7-2" class="flag">
+      <label for="f-7-2" class="flag-cover"></label>
+      <label for="o-7-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-3">
+      <input type="checkbox" id="o-7-3" class="open">
+      <input type="checkbox" id="f-7-3" class="flag">
+      <label for="f-7-3" class="flag-cover"></label>
+      <label for="o-7-3" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-4">
+      <input type="checkbox" id="o-7-4" class="open">
+      <input type="checkbox" id="f-7-4" class="flag">
+      <label for="f-7-4" class="flag-cover"></label>
+      <label for="o-7-4" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-5">
+      <input type="checkbox" id="o-7-5" class="open">
+      <input type="checkbox" id="f-7-5" class="flag">
+      <label for="f-7-5" class="flag-cover"></label>
+      <label for="o-7-5" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-7-6">
+      <input type="checkbox" id="o-7-6" class="open">
+      <input type="checkbox" id="f-7-6" class="flag">
+      <label for="f-7-6" class="flag-cover"></label>
+      <label for="o-7-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell mine" id="cell-7-7">
+      <input type="checkbox" id="o-7-7" class="open">
+      <input type="checkbox" id="f-7-7" class="flag">
+      <label for="f-7-7" class="flag-cover"></label>
+      <label for="o-7-7" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-7-8">
+      <input type="checkbox" id="o-7-8" class="open">
+      <input type="checkbox" id="f-7-8" class="flag">
+      <label for="f-7-8" class="flag-cover"></label>
+      <label for="o-7-8" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell safe" id="cell-7-9">
+      <input type="checkbox" id="o-7-9" class="open">
+      <input type="checkbox" id="f-7-9" class="flag">
+      <label for="f-7-9" class="flag-cover"></label>
+      <label for="o-7-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-8-0">
+      <input type="checkbox" id="o-8-0" class="open">
+      <input type="checkbox" id="f-8-0" class="flag">
+      <label for="f-8-0" class="flag-cover"></label>
+      <label for="o-8-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-1">
+      <input type="checkbox" id="o-8-1" class="open">
+      <input type="checkbox" id="f-8-1" class="flag">
+      <label for="f-8-1" class="flag-cover"></label>
+      <label for="o-8-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-2">
+      <input type="checkbox" id="o-8-2" class="open">
+      <input type="checkbox" id="f-8-2" class="flag">
+      <label for="f-8-2" class="flag-cover"></label>
+      <label for="o-8-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-3">
+      <input type="checkbox" id="o-8-3" class="open">
+      <input type="checkbox" id="f-8-3" class="flag">
+      <label for="f-8-3" class="flag-cover"></label>
+      <label for="o-8-3" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-4">
+      <input type="checkbox" id="o-8-4" class="open">
+      <input type="checkbox" id="f-8-4" class="flag">
+      <label for="f-8-4" class="flag-cover"></label>
+      <label for="o-8-4" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-5">
+      <input type="checkbox" id="o-8-5" class="open">
+      <input type="checkbox" id="f-8-5" class="flag">
+      <label for="f-8-5" class="flag-cover"></label>
+      <label for="o-8-5" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-8-6">
+      <input type="checkbox" id="o-8-6" class="open">
+      <input type="checkbox" id="f-8-6" class="flag">
+      <label for="f-8-6" class="flag-cover"></label>
+      <label for="o-8-6" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-8-7">
+      <input type="checkbox" id="o-8-7" class="open">
+      <input type="checkbox" id="f-8-7" class="flag">
+      <label for="f-8-7" class="flag-cover"></label>
+      <label for="o-8-7" class="cover"></label>
+      <div class="value" data-count="2">2</div>
+    </div>
+    <div class="cell mine" id="cell-8-8">
+      <input type="checkbox" id="o-8-8" class="open">
+      <input type="checkbox" id="f-8-8" class="flag">
+      <label for="f-8-8" class="flag-cover"></label>
+      <label for="o-8-8" class="cover"></label>
+      <div class="value" >💣</div>
+    </div>
+    <div class="cell safe" id="cell-8-9">
+      <input type="checkbox" id="o-8-9" class="open">
+      <input type="checkbox" id="f-8-9" class="flag">
+      <label for="f-8-9" class="flag-cover"></label>
+      <label for="o-8-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-9-0">
+      <input type="checkbox" id="o-9-0" class="open">
+      <input type="checkbox" id="f-9-0" class="flag">
+      <label for="f-9-0" class="flag-cover"></label>
+      <label for="o-9-0" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-1">
+      <input type="checkbox" id="o-9-1" class="open">
+      <input type="checkbox" id="f-9-1" class="flag">
+      <label for="f-9-1" class="flag-cover"></label>
+      <label for="o-9-1" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-2">
+      <input type="checkbox" id="o-9-2" class="open">
+      <input type="checkbox" id="f-9-2" class="flag">
+      <label for="f-9-2" class="flag-cover"></label>
+      <label for="o-9-2" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-3">
+      <input type="checkbox" id="o-9-3" class="open">
+      <input type="checkbox" id="f-9-3" class="flag">
+      <label for="f-9-3" class="flag-cover"></label>
+      <label for="o-9-3" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-4">
+      <input type="checkbox" id="o-9-4" class="open">
+      <input type="checkbox" id="f-9-4" class="flag">
+      <label for="f-9-4" class="flag-cover"></label>
+      <label for="o-9-4" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-5">
+      <input type="checkbox" id="o-9-5" class="open">
+      <input type="checkbox" id="f-9-5" class="flag">
+      <label for="f-9-5" class="flag-cover"></label>
+      <label for="o-9-5" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-6">
+      <input type="checkbox" id="o-9-6" class="open">
+      <input type="checkbox" id="f-9-6" class="flag">
+      <label for="f-9-6" class="flag-cover"></label>
+      <label for="o-9-6" class="cover"></label>
+      <div class="value" ></div>
+    </div>
+    <div class="cell safe" id="cell-9-7">
+      <input type="checkbox" id="o-9-7" class="open">
+      <input type="checkbox" id="f-9-7" class="flag">
+      <label for="f-9-7" class="flag-cover"></label>
+      <label for="o-9-7" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-9-8">
+      <input type="checkbox" id="o-9-8" class="open">
+      <input type="checkbox" id="f-9-8" class="flag">
+      <label for="f-9-8" class="flag-cover"></label>
+      <label for="o-9-8" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    <div class="cell safe" id="cell-9-9">
+      <input type="checkbox" id="o-9-9" class="open">
+      <input type="checkbox" id="f-9-9" class="flag">
+      <label for="f-9-9" class="flag-cover"></label>
+      <label for="o-9-9" class="cover"></label>
+      <div class="value" data-count="1">1</div>
+    </div>
+    </div>
+  </form>
+  <div class="message-overlay game-over-message">GAME OVER</div>
+  <div class="message-overlay game-clear-message">GAME CLEAR!</div>
+</div>
+</body>
+</html>

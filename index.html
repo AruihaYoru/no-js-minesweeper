@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>HTML/CSS Minesweeper Collection</title>
+<style>
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    background: #808080;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    margin: 0;
+  }
+  .container {
+    width: 80%;
+    max-width: 600px;
+    padding: 20px;
+    background: #c0c0c0;
+    border-style: solid;
+    border-color: #fff #808080 #808080 #fff;
+    border-width: 3px;
+    text-align: center;
+  }
+  h1 {
+    border-style: solid;
+    border-color: #808080 #fff #fff #808080;
+    border-width: 2px;
+    padding: 10px;
+    margin-top: 0;
+  }
+  .game-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 15px;
+    list-style: none;
+    padding: 0;
+    margin: 30px 0;
+  }
+  .game-list a {
+    display: block;
+    padding: 20px 10px;
+    background-color: #c0c0c0;
+    border-style: solid;
+    border-color: #fff #808080 #808080 #fff;
+    border-width: 3px;
+    text-decoration: none;
+    color: #000;
+    font-weight: bold;
+    font-size: 1.2em;
+  }
+  .game-list a:active {
+    border-color: #808080 #fff #fff #808080;
+    background-color: #e0e0e0;
+  }
+   .explanation-box {
+    margin: 30px 0;
+    padding: 15px;
+    text-align: left;
+    border-style: solid;
+    border-color: #808080 #fff #fff #808080;
+    border-width: 2px;
+  }
+  .explanation-box h2 {
+    margin-top: 0;
+    text-align: center;
+    font-size: 1.1em;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #808080;
+  }
+  .explanation-box ul {
+    margin: 10px 0 0;
+    padding-left: 25px;
+    font-size: 0.9em;
+  }
+  .explanation-box li {
+    margin-bottom: 0.5em;
+  }
+  footer {
+    margin-top: 30px;
+    font-size: 0.9em;
+    color: #333;
+  }
+  footer a { color: #0000ff; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>HTML/CSS Minesweeper Collection</h1>
+  <ul class="game-list">
+    <li><a href="game_0.html">STAGE 0</a></li>
+    <li><a href="game_1.html">STAGE 1</a></li>
+    <li><a href="game_2.html">STAGE 2</a></li>
+    <li><a href="game_3.html">STAGE 3</a></li>
+    <li><a href="game_4.html">STAGE 4</a></li>
+    <li><a href="game_5.html">STAGE 5</a></li>
+    <li><a href="game_6.html">STAGE 6</a></li>
+    <li><a href="game_7.html">STAGE 7</a></li>
+    <li><a href="game_8.html">STAGE 8</a></li>
+    <li><a href="game_9.html">STAGE 9</a></li>
+  </ul>
+
+  <div class="explanation-box">
+    <h2>このゲームの仕組み</h2>
+    <p>
+      このマインスイーパは、ほとんどの場合でゲームを作るのに必要な<strong>「JavaScript」というプログラムを一行も使っていません。</strong>
+    </p>
+    <ul>
+      <li>
+        <strong>秘密のチェックボックス：</strong><br>
+        ゲームのマス１つ１つは、実は「見えないチェックボックス」になっています。アンケートなどで見かける、あの四角いチェック欄です。
+        <input type="checkbox"></input>
+        これですわよ！
+      </li>
+      <li>
+        <strong>「もし～なら、こうする」というルール：</strong><br>
+        ウェブページの見た目を決める「CSS」に、たくさんのルールを書き込んであります。<br>
+        例えば、「<strong>もし</strong> 隠れたチェックボックスにチェックが付いたら、<strong>なら</strong> グレーのフタを消して、中の数字や爆弾を見せる」といった具合です。クリックするたびに、このルールが発動します。
+      </li>
+      <li>
+        <strong>賢い見張り番：</strong><br>
+        最新のCSSには「見張り番」のような賢い機能があります。この見張り番が常に盤面全体をチェックしていて、「<strong>もし</strong> 爆弾のマスが開かれてしまったら、<strong>なら</strong>『GAME OVER』を出す」というルールでゲームオーバーを判定しています。クリア判定も同じ仕組みです。
+      </li>
+    </ul>
+    <p>
+      つまり、たくさんの「チェックボックス」と、たくさんの「もし～ならルール」だけで、このゲームは成り立っているのです。
+    </p>
+    <p>
+      クリアチェックはしておりません。難しいのでね。
+    </p>
+  </div>
+
+  <footer>
+    <!-- Made by のほうがいいとかいわないでちょ -->
+    <p>This tool was made by <a href="https://x.com/AruihaYoru" target="_blank" rel="noopener noreferrer">AruihaYoru (x.com/AruihaYoru)</a></p>
+    <p><a href="script.py" download>Download Python file</a></p>
+  </footer>
+</div>
+</body>
+</html>
